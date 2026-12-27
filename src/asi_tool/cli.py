@@ -2097,6 +2097,14 @@ def build_parser(project: SkillProject) -> argparse.ArgumentParser:
                 ),
             )
             subparser.add_argument(
+                "--enable-claude-hooks",
+                action="store_true",
+                help=(
+                    "Enable Claude Code runtime hooks. Non-interactive installs "
+                    "skip new Claude hooks unless this flag is set."
+                ),
+            )
+            subparser.add_argument(
                 "--enable-gemini-hooks",
                 action="store_true",
                 help=(
@@ -2453,6 +2461,8 @@ def build_no_ui_command(
     if command == "install":
         if getattr(args, "enable_codex_hooks", False):
             parts.append("--enable-codex-hooks")
+        if getattr(args, "enable_claude_hooks", False):
+            parts.append("--enable-claude-hooks")
         if getattr(args, "enable_gemini_hooks", False):
             parts.append("--enable-gemini-hooks")
         if getattr(args, "enable_antigravity_hooks", False):
@@ -3491,6 +3501,8 @@ def complete_with_ui(
         args.verbose = False
     if not hasattr(args, "enable_codex_hooks"):
         args.enable_codex_hooks = False
+    if not hasattr(args, "enable_claude_hooks"):
+        args.enable_claude_hooks = False
     if not hasattr(args, "enable_gemini_hooks"):
         args.enable_gemini_hooks = False
     if not hasattr(args, "enable_antigravity_hooks"):
@@ -3692,6 +3704,10 @@ def codex_hook_consent(project: SkillProject, args: argparse.Namespace) -> bool:
     return runtime_hook_consent(project, args, "codex")
 
 
+def claude_hook_consent(project: SkillProject, args: argparse.Namespace) -> bool:
+    return runtime_hook_consent(project, args, "claude")
+
+
 def gemini_hook_consent(project: SkillProject, args: argparse.Namespace) -> bool:
     return runtime_hook_consent(project, args, "gemini")
 
@@ -3818,6 +3834,8 @@ def run(project: SkillProject, args: argparse.Namespace) -> list[InstallResult]:
         replacement_consent(args, project.skill_name)
         if "codex" in selected_agents:
             args.enable_codex_hooks = codex_hook_consent(project, args)
+        if "claude" in selected_agents:
+            args.enable_claude_hooks = claude_hook_consent(project, args)
         if "gemini" in selected_agents:
             args.enable_gemini_hooks = gemini_hook_consent(project, args)
         if "antigravity" in selected_agents:
@@ -3850,6 +3868,7 @@ def run(project: SkillProject, args: argparse.Namespace) -> list[InstallResult]:
                 github_path=args.github_path,
                 replace_skill=getattr(args, "replace_skill", None),
                 enable_codex_hooks=getattr(args, "enable_codex_hooks", False),
+                enable_claude_hooks=getattr(args, "enable_claude_hooks", False),
                 enable_gemini_hooks=getattr(args, "enable_gemini_hooks", False),
                 enable_antigravity_hooks=getattr(
                     args, "enable_antigravity_hooks", False
@@ -3930,6 +3949,7 @@ def run(project: SkillProject, args: argparse.Namespace) -> list[InstallResult]:
                     github_path=args.github_path,
                     replace_skill=getattr(args, "replace_skill", None),
                     enable_codex_hooks=getattr(args, "enable_codex_hooks", False),
+                    enable_claude_hooks=getattr(args, "enable_claude_hooks", False),
                     enable_gemini_hooks=getattr(args, "enable_gemini_hooks", False),
                     enable_antigravity_hooks=getattr(
                         args, "enable_antigravity_hooks", False
@@ -4019,6 +4039,8 @@ def prepare_args(args: argparse.Namespace) -> None:
         args.verbose = False
     if not hasattr(args, "enable_codex_hooks"):
         args.enable_codex_hooks = False
+    if not hasattr(args, "enable_claude_hooks"):
+        args.enable_claude_hooks = False
     if not hasattr(args, "enable_gemini_hooks"):
         args.enable_gemini_hooks = False
     if not hasattr(args, "enable_antigravity_hooks"):

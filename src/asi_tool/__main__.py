@@ -26,6 +26,7 @@ from .cli import (
     TEXTUAL_APP_TITLE,
     TextualPrompter,
     UsageError as CliUsageError,
+    claude_hook_consent,
     codex_hook_consent,
     replacement_consent,
     antigravity_hook_consent,
@@ -229,6 +230,14 @@ def command_parsers(prog: str, *, scopes: Sequence[str]):
         help=(
             "Enable Codex runtime hooks. Non-interactive installs skip new "
             "Codex hooks unless this flag is set."
+        ),
+    )
+    install.add_argument(
+        "--enable-claude-hooks",
+        action="store_true",
+        help=(
+            "Enable Claude Code runtime hooks. Non-interactive installs skip "
+            "new Claude hooks unless this flag is set."
         ),
     )
     install.add_argument(
@@ -474,6 +483,8 @@ def build_no_ui_command(args: argparse.Namespace) -> str | None:
             parts.append("--dry-run")
         if getattr(args, "enable_codex_hooks", False):
             parts.append("--enable-codex-hooks")
+        if getattr(args, "enable_claude_hooks", False):
+            parts.append("--enable-claude-hooks")
         if getattr(args, "enable_gemini_hooks", False):
             parts.append("--enable-gemini-hooks")
         if getattr(args, "enable_antigravity_hooks", False):
@@ -559,6 +570,7 @@ def ensure_arg_defaults(args: argparse.Namespace) -> None:
         "dry_run": False,
         "replace_skill": None,
         "enable_codex_hooks": False,
+        "enable_claude_hooks": False,
         "enable_gemini_hooks": False,
         "enable_antigravity_hooks": False,
         "skill_name": None,
@@ -3241,6 +3253,11 @@ def stage_project_for_targets(
         if "codex" in normalize_agents([args.agent])
         else False
     )
+    enable_claude_hooks = (
+        claude_hook_consent(project, args)
+        if "claude" in normalize_agents([args.agent])
+        else False
+    )
     enable_gemini_hooks = (
         gemini_hook_consent(project, args)
         if "gemini" in normalize_agents([args.agent])
@@ -3279,6 +3296,7 @@ def stage_project_for_targets(
                     transaction_created_dirs=transaction_created_dirs,
                     replace_skill=getattr(args, "replace_skill", None),
                     enable_codex_hooks=enable_codex_hooks,
+                    enable_claude_hooks=enable_claude_hooks,
                     enable_gemini_hooks=enable_gemini_hooks,
                     enable_antigravity_hooks=enable_antigravity_hooks,
                 )
