@@ -14,12 +14,13 @@ class ClaudeRequires:
 @dataclass
 class ClaudeHook:
     type: str = "command"
+    executable: str | None = None
     command: str | None = None
     timeout: int | None = None
     url: str | None = None
     prompt: str | None = None
     tool: str | None = None
-    args: dict[str, Any] | None = None
+    args: Any = None
 
 
 @dataclass
