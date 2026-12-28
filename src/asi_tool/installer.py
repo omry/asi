@@ -444,6 +444,7 @@ class Installer:
         github_path: str | None = None,
         replace_skill: str | None = None,
         enable_codex_hooks: bool = False,
+        enable_claude_hooks: bool = False,
         enable_gemini_hooks: bool = False,
         enable_antigravity_hooks: bool = False,
     ) -> list[InstallResult]:
@@ -467,6 +468,7 @@ class Installer:
             github_path=github_path,
             replace_skill=replace_skill,
             enable_codex_hooks=enable_codex_hooks,
+            enable_claude_hooks=enable_claude_hooks,
             enable_gemini_hooks=enable_gemini_hooks,
             enable_antigravity_hooks=enable_antigravity_hooks,
         )
@@ -1213,7 +1215,7 @@ def target_spec(
             "default_home": ".claude",
             "repo_dir": ".claude",
             "hook_file": "CLAUDE.md",
-            "runtime_hook_file": None,
+            "runtime_hook_file": "settings.json",
         },
         "gemini": {
             "default_home": ".gemini",
@@ -2676,15 +2678,18 @@ def uninstall_hook(
 
 
 CODEX_RUNTIME_HOOK_FORMAT = "codex-hooks-json"
+CLAUDE_RUNTIME_HOOK_FORMAT = "claude-settings-json"
 GEMINI_RUNTIME_HOOK_FORMAT = "gemini-settings-json"
 ANTIGRAVITY_RUNTIME_HOOK_FORMAT = "antigravity-hooks-json"
 RUNTIME_HOOK_FORMATS = {
     "codex": CODEX_RUNTIME_HOOK_FORMAT,
+    "claude": CLAUDE_RUNTIME_HOOK_FORMAT,
     "gemini": GEMINI_RUNTIME_HOOK_FORMAT,
     "antigravity": ANTIGRAVITY_RUNTIME_HOOK_FORMAT,
 }
 RUNTIME_HOOK_LABELS = {
     "codex": "Codex hooks",
+    "claude": "Claude Code hooks",
     "gemini": "Gemini hooks",
     "antigravity": "Antigravity hooks",
 }
@@ -2888,6 +2893,62 @@ def _native_skill_command(
     return native
 
 
+def _native_claude_hook(
+    raw_handler: dict[str, object],
+    *,
+    location: str,
+    validate_executable: Callable[[Path, str], None],
+    installed_skill_dir: Path,
+) -> dict[str, object]:
+    """Normalize a Claude handler while retaining its native handler shape."""
+    hook_type = raw_handler.get("type", "command")
+    if hook_type == "skill-command":
+        relative = _normalized_skill_executable(
+            raw_handler.get("executable"), location=location
+        )
+        args = raw_handler.get("args", [])
+        if args is None:
+            args = []
+        if not isinstance(args, list) or any(not isinstance(arg, str) for arg in args):
+            raise InstallerError(f"{location}.args must be a list of strings")
+        validate_executable(relative, location)
+        native = {
+            key: value
+            for key, value in raw_handler.items()
+            if key not in {"type", "executable", "args", "command"}
+        }
+        native["type"] = "command"
+        native["command"] = _native_command_line(
+            [str((installed_skill_dir / relative).absolute()), *args]
+        )
+        return native
+    if hook_type in {"prompt", "http", "mcp_tool", "agent"}:
+        native = _without_none(raw_handler)
+        assert isinstance(native, dict)
+        try:
+            json.dumps(native)
+        except (TypeError, ValueError) as error:
+            raise InstallerError(
+                f"{location} is not JSON serializable"
+            ) from error
+        return native
+    if hook_type != "command":
+        raise InstallerError(
+            f"unsupported claude hook type at {location}: {hook_type!r}; "
+            "supported types: command, skill-command, prompt, http, mcp_tool, agent"
+        )
+    command = raw_handler.get("command")
+    if not isinstance(command, str) or not command.strip():
+        raise InstallerError(f"{location}.command must be a non-empty string")
+    # Native Claude commands are authored as complete shell commands. Preserve
+    # them verbatim. Authors that want ASI to validate and relocate an entry
+    # point must use the explicit skill-command form above.
+    native = {key: value for key, value in raw_handler.items() if value is not None}
+    native["type"] = "command"
+    native["command"] = command
+    return native
+
+
 def _validated_declared_hook_entries(
     entries: object,
     *,
@@ -2942,7 +3003,14 @@ def _validated_declared_hook_entries(
                 if not isinstance(raw_handler, dict):
                     raise InstallerError(f"{location} must be an object")
                 native_handlers.append(
-                    _native_skill_command(
+                    _native_claude_hook(
+                        raw_handler,
+                        location=location,
+                        validate_executable=validate_executable,
+                        installed_skill_dir=installed_skill_dir,
+                    )
+                    if agent == "claude"
+                    else _native_skill_command(
                         raw_handler,
                         agent=agent,
                         location=location,
@@ -3039,12 +3107,6 @@ def declared_runtime_hook_entries(
     typed_hooks = getattr(config, "hooks", {})
     direct_hooks = getattr(config, "hooks_direct", {})
     has_declarations = any(typed_hooks.values()) or any(direct_hooks.values())
-    if agent == "claude":
-        if has_declarations:
-            raise InstallerError(
-                "runtime hook installation is not supported for agent target: claude"
-            )
-        return {}
     if agent not in RUNTIME_HOOK_FORMATS:
         raise InstallerError(f"unknown agent target: {agent}")
 
@@ -3070,6 +3132,37 @@ def declared_runtime_hook_entries(
         for group in groups:
             _append_unique_hook_group(merged, event, group)
     return merged
+
+
+def validate_claude_hook_types(project: SkillProject) -> None:
+    config = project.agent_config("claude")
+    if config is None:
+        return
+    typed_hooks = getattr(config, "hooks", {})
+    direct_hooks = getattr(config, "hooks_direct", {})
+    for entries in (typed_hooks, direct_hooks):
+        if not isinstance(entries, dict):
+            continue
+        for event_groups in entries.values():
+            if not isinstance(event_groups, list):
+                continue
+            for group in event_groups:
+                raw_group = asdict(group) if is_dataclass(group) else group
+                if not isinstance(raw_group, dict):
+                    continue
+                handlers = raw_group.get("hooks", [])
+                if not isinstance(handlers, list):
+                    continue
+                for handler in handlers:
+                    raw_handler = asdict(handler) if is_dataclass(handler) else handler
+                    if not isinstance(raw_handler, dict):
+                        continue
+                    hook_type = raw_handler.get("type", "command")
+                    if hook_type not in {"command", "skill-command", "prompt", "http", "mcp_tool", "agent"}:
+                        raise InstallerError(
+                            f"unsupported claude hook type: {hook_type!r}; "
+                            "supported types: command, skill-command, prompt, http, mcp_tool, agent"
+                        )
 
 
 def _is_valid_gemini_hook_config_value(key: str, value: object) -> bool:
@@ -3536,15 +3629,18 @@ def plan_runtime_hooks(
     validate_executable: Callable[[Path, str], None],
     enable_hooks: bool = False,
 ) -> RuntimeHookPlan | None:
+    previous_record = runtime_hook_manifest_record(
+        previous_manifest,
+        source=previous_manifest_file or spec.skill_dir,
+    )
+    if spec.agent == "claude" and not enable_hooks and previous_record is None:
+        validate_claude_hook_types(project)
+        return None
     desired_entries = declared_runtime_hook_entries(
         project,
         spec.agent,
         validate_executable=validate_executable,
         installed_skill_dir=spec.skill_dir,
-    )
-    previous_record = runtime_hook_manifest_record(
-        previous_manifest,
-        source=previous_manifest_file or spec.skill_dir,
     )
     if spec.agent not in RUNTIME_HOOK_FORMATS:
         return None
@@ -4164,6 +4260,7 @@ def stage_install_target(
     transaction_created_dirs: Iterable[Path] = (),
     replace_skill: str | None = None,
     enable_codex_hooks: bool = False,
+    enable_claude_hooks: bool = False,
     enable_gemini_hooks: bool = False,
     enable_antigravity_hooks: bool = False,
 ) -> StagedInstall:
@@ -4327,6 +4424,8 @@ def stage_install_target(
             enable_hooks=(
                 enable_codex_hooks
                 if spec.agent == "codex"
+                else enable_claude_hooks
+                if spec.agent == "claude"
                 else enable_gemini_hooks
                 if spec.agent == "gemini"
                 else enable_antigravity_hooks
@@ -4692,6 +4791,7 @@ def install_target(
     github_archive_path: Path | None = None,
     replace_skill: str | None = None,
     enable_codex_hooks: bool = False,
+    enable_claude_hooks: bool = False,
     enable_gemini_hooks: bool = False,
     enable_antigravity_hooks: bool = False,
 ) -> InstallResult:
@@ -4708,6 +4808,7 @@ def install_target(
         github_archive_path=github_archive_path,
         replace_skill=replace_skill,
         enable_codex_hooks=enable_codex_hooks,
+        enable_claude_hooks=enable_claude_hooks,
         enable_gemini_hooks=enable_gemini_hooks,
         enable_antigravity_hooks=enable_antigravity_hooks,
     )
@@ -4798,6 +4899,7 @@ def install(
     github_path: str | None = None,
     replace_skill: str | None = None,
     enable_codex_hooks: bool = False,
+    enable_claude_hooks: bool = False,
     enable_gemini_hooks: bool = False,
     enable_antigravity_hooks: bool = False,
 ) -> list[InstallResult]:
@@ -4866,6 +4968,7 @@ def install(
                         github_source=github_source,
                         replace_skill=replace_skill,
                         enable_codex_hooks=enable_codex_hooks,
+                        enable_claude_hooks=enable_claude_hooks,
                         enable_gemini_hooks=enable_gemini_hooks,
                         enable_antigravity_hooks=enable_antigravity_hooks,
                         github_archive_path=github_archive_path,

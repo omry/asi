@@ -3320,7 +3320,7 @@ installer:
     assert len(json.loads(hooks_path.read_text())["hooks"]["SessionStart"]) == 2
 
 
-def test_claude_runtime_hook_declaration_fails_without_writes(tmp_path: Path) -> None:
+def test_claude_runtime_hooks_skip_without_consent(tmp_path: Path) -> None:
     project = project_with_config(
         tmp_path,
         """
@@ -3336,11 +3336,115 @@ installer:
     )
     repo = make_repo(tmp_path / "repo")
 
-    with pytest.raises(InstallerError, match="not supported.*claude"):
-        Installer(project).install(["claude"], "repo", repo=repo)
+    result = Installer(project).install(["claude"], "repo", repo=repo)
 
-    assert not (repo / ".claude").exists()
-    assert not (repo / "CLAUDE.md").exists()
+    assert result[0].runtime_hook_path is None
+    assert not (repo / ".claude" / "settings.json").exists()
+    assert (repo / ".claude" / "skills" / project.skill_name).exists()
+
+
+def test_claude_runtime_hooks_install_and_uninstall(tmp_path: Path) -> None:
+    project = project_with_config(
+        tmp_path,
+        """
+installer:
+  agents:
+    claude:
+      hooks:
+        SessionStart:
+          - matcher: startup
+            hooks:
+              - type: skill-command
+                executable: scripts/tool.py
+                args: [prepare, "value with spaces"]
+                timeout: 30
+""",
+    )
+    repo = make_repo(tmp_path / "repo with spaces")
+    result = Installer(project).install(
+        ["claude"], "repo", repo=repo, enable_claude_hooks=True
+    )[0]
+    settings_path = repo / ".claude" / "settings.json"
+    settings = json.loads(settings_path.read_text())
+    assert result.runtime_hook_path == settings_path
+    assert settings["hooks"]["SessionStart"][0]["matcher"] == "startup"
+    assert settings["hooks"]["SessionStart"][0]["hooks"][0] == {
+        "type": "command",
+        "command": native_skill_command(
+            result.skill_dir, "prepare", "value with spaces"
+        ),
+        "timeout": 30,
+    }
+    manifest = read_install_manifest(project, result.skill_dir)
+    assert manifest["runtime_hooks"]["format"] == "claude-settings-json"
+    Installer(project).uninstall(["claude"], "repo", repo=repo)
+    assert not settings_path.exists()
+
+
+def test_claude_native_command_hook_is_preserved(tmp_path: Path) -> None:
+    project = project_with_config(
+        tmp_path,
+        """
+installer:
+  agents:
+    claude:
+      hooks:
+        UserPromptSubmit:
+          - hooks:
+              - type: command
+                command: python3 .claude/hooks/awd_prompt_nudge.py --mode 'a b'
+""",
+    )
+    repo = make_repo(tmp_path / "repo")
+    result = Installer(project).install(
+        ["claude"], "repo", repo=repo, enable_claude_hooks=True
+    )[0]
+    settings = json.loads((repo / ".claude" / "settings.json").read_text())
+    assert settings["hooks"]["UserPromptSubmit"][0]["hooks"][0] == {
+        "type": "command",
+        "command": "python3 .claude/hooks/awd_prompt_nudge.py --mode 'a b'",
+    }
+    assert result.runtime_hook_path == repo / ".claude" / "settings.json"
+
+
+def test_claude_runtime_hook_upgrade_preserves_user_settings_and_removes_owned_entries(
+    tmp_path: Path,
+) -> None:
+    project = project_with_config(
+        tmp_path,
+        """
+installer:
+  agents:
+    claude:
+      hooks:
+        SessionStart:
+          - hooks:
+              - type: skill-command
+                executable: scripts/tool.py
+""",
+    )
+    repo = make_repo(tmp_path / "repo")
+    settings_path = repo / ".claude" / "settings.json"
+    settings_path.parent.mkdir(parents=True)
+    settings_path.write_text(json.dumps({
+        "permissions": {"allow": ["Bash"]},
+        "hooks": {"Stop": [{"matcher": "", "hooks": [{"type": "command", "command": "echo user"}]}]},
+    }))
+    installed = Installer(project).install(
+        ["claude"], "repo", repo=repo, enable_claude_hooks=True
+    )[0]
+    first = json.loads(settings_path.read_text())
+    assert first["permissions"] == {"allow": ["Bash"]}
+    assert "SessionStart" in first["hooks"]
+
+    without_hooks = replace(project, installer_config=InstallerConfig())
+    Installer(without_hooks).install(["claude"], "repo", repo=repo)
+    second = json.loads(settings_path.read_text())
+    assert second == {
+        "permissions": {"allow": ["Bash"]},
+        "hooks": {"Stop": [{"matcher": "", "hooks": [{"type": "command", "command": "echo user"}]}]},
+    }
+    assert installed.skill_dir.exists()
 
 
 def test_codex_unsupported_runtime_hook_type_fails_without_writes(

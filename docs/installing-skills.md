@@ -14,7 +14,7 @@ Choose targets by runtime behavior:
 | Target | Best fit | Discoverability | Runtime hooks |
 | --- | --- | --- | --- |
 | Codex | OpenAI coding-agent workflows | `AGENTS.md` | Native `hooks.json` |
-| Claude Code | Claude Code workflows | `CLAUDE.md` | Parsed for compatibility; not installed |
+| Claude Code | Claude Code workflows | `CLAUDE.md` | `settings.json` `hooks` |
 | Gemini CLI (experimental) | Gemini terminal workflows | `GEMINI.md` | `settings.json` `hooks` |
 | Antigravity (experimental) | Antigravity CLI or IDE workflows | Per-skill `always_on` rules | Native `hooks.json` |
 
@@ -359,7 +359,7 @@ that any agent runtime will automatically discover that directory.
 | Agent | Scope | Skill directory | Instructions | Runtime hooks |
 | --- | --- | --- | --- | --- |
 | Codex | `dir` / `global` | `<target>/.codex/skills/<skill_name>` / `~/.codex/skills/<skill_name>` | `<target>/AGENTS.md` / `~/.codex/AGENTS.md` | `<target>/.codex/hooks.json` / `~/.codex/hooks.json` |
-| Claude Code | `dir` / `global` | `<target>/.claude/skills/<skill_name>` / `~/.claude/skills/<skill_name>` | `<target>/CLAUDE.md` / `~/.claude/CLAUDE.md` | Parsed only; not installed |
+| Claude Code | `dir` / `global` | `<target>/.claude/skills/<skill_name>` / `~/.claude/skills/<skill_name>` | `<target>/CLAUDE.md` / `~/.claude/CLAUDE.md` | `<target>/.claude/settings.json` / `~/.claude/settings.json` |
 | Gemini CLI (experimental) | `dir` / `global` | `<target>/.gemini/skills/<skill_name>` / `~/.gemini/skills/<skill_name>` | `<target>/GEMINI.md` / `~/.gemini/GEMINI.md` | `<target>/.gemini/settings.json` / `~/.gemini/settings.json` |
 | Antigravity (experimental) | `dir` / `global` | `<target>/.agents/skills/<skill_name>` / `~/.gemini/config/skills/<skill_name>` | `<target>/.agents/rules/<skill_name>.md` / `~/.gemini/config/rules/<skill_name>.md` | `<target>/.agents/hooks.json` / `~/.gemini/config/hooks.json` |
 
@@ -427,7 +427,7 @@ asi --no-ui uninstall \
 
 Uninstall uses the install manifest written by the installer. It removes the
 installed skill directory or symlink, the matching discoverability block,
-owned Codex, Gemini CLI, and Antigravity runtime hook entries after their last
+owned Codex, Claude Code, Gemini CLI, and Antigravity runtime hook entries after their last
 ASI owner is gone, and directories the installer created when they become empty.
 
 ## Ownership And Safety
@@ -444,32 +444,33 @@ external wheels, the manifest records them under `external_wheels` with the
 declared package spec, resolved distribution and version, selected wheel
 filename, SHA256 digest, resolver method, and each `wheel_path` to installed
 `skill_path` copy.
-For Codex, Gemini CLI, and Antigravity hooks, the manifest also records each
+For Codex, Claude Code, Gemini CLI, and Antigravity hooks, the manifest also records each
 exact native hook entry that ASI owns. Existing user settings and hook entries
 are preserved, including an identical entry that predates installation.
 Runtime hooks require explicit approval for every supported target: Codex,
-Gemini CLI, and Antigravity. Interactive CLI and text UI installs ask before
-installing new hooks, with No as the default. Use `--enable-codex-hooks`,
+Claude Code, Gemini CLI, and Antigravity. Interactive CLI and text UI installs ask before
+installing new hooks, with No as the default. Use `--enable-codex-hooks`, `--enable-claude-hooks`,
 `--enable-gemini-hooks`, or `--enable-antigravity-hooks` to approve hooks for
 that agent without a prompt. Non-interactive installs skip new hooks unless
 the matching flag is set. Python API callers must pass
-`enable_codex_hooks=True`, `enable_gemini_hooks=True`, or
-`enable_antigravity_hooks=True`; all three default to `False`.
+`enable_codex_hooks=True`, `enable_claude_hooks=True`,
+`enable_gemini_hooks=True`, or `enable_antigravity_hooks=True`; all default to `False`.
 
 On upgrades without approval, unchanged previously approved hook entries stay
 installed. Added or changed entries require approval when the install already
 owns hooks. Removed declarations remove the corresponding owned entries.
-Installer approval does not grant native agent trust: review and trust Codex
+Installer approval does not grant native agent trust. To review and trust Codex
 hooks with `/hooks`, review enabled Gemini CLI hooks with `/hooks`, and review
-Antigravity hooks in `hooks.json`. Packaged hooks name a skill-relative
+Antigravity hooks in `hooks.json`. Claude Code hooks are written to its native
+`settings.json` and do not have a separate ASI trust command. Packaged hooks name a skill-relative
 executable; ASI validates it against the staged skill, ensures copied and
 packaged payloads are executable on POSIX, and writes the installation's
 absolute executable path into a host-quoted native hook command. Editable source
 entry points must already be executable and are not modified. This pins the
 entry point to that installed skill, but is not a sandbox for programs the entry
 point may launch.
-ASI manages standalone native `hooks.json` (Codex and Antigravity) and
-`settings.json` `hooks` (Gemini CLI) entries only; Codex plugin packaging
+ASI manages standalone native `hooks.json` (Codex and Antigravity), Claude Code
+`settings.json` hooks, and Gemini CLI `settings.json` `hooks` entries; Codex plugin packaging
 and installation is tracked separately in
 [issue #14](https://github.com/omry/asi/issues/14).
 Reinstalls replace previously owned installs. If an existing skill directory has

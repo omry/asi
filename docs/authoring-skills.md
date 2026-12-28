@@ -29,7 +29,7 @@ separate design question; see
 | Target | Default activation text | Instruction file or rule | Hook representation |
 | --- | --- | --- | --- |
 | Codex | `$<skill_name>` | `AGENTS.md` | Native `hooks.json` |
-| Claude Code | `/<skill_name>` | `CLAUDE.md` | Parsed only; runtime install is unsupported |
+| Claude Code | `/<skill_name>` | `CLAUDE.md` | `.claude/settings.json` hooks |
 | Gemini CLI (experimental) | Activate by skill name | `GEMINI.md` | `settings.json` `hooks` |
 | Antigravity (experimental) | Activate by skill name | Per-skill `trigger: always_on` rule | Native `hooks.json` |
 
@@ -317,12 +317,13 @@ CodexHooks = dict[str, list[CodexHookMatcher]]
 @dataclass
 class ClaudeHook:
     type: str = "command"
+    executable: str | None = None
     command: str | None = None
     timeout: int | None = None
     url: str | None = None
     prompt: str | None = None
     tool: str | None = None
-    args: dict[str, Any] | None = None
+    args: Any = None
 
 @dataclass
 class ClaudeHookMatcher:
@@ -379,8 +380,11 @@ installed skill in `.agents/hooks.json` (directory target) or
 entries for tool events (`PreToolUse`, `PostToolUse`) and flat handler lists for
 lifecycle events (`SessionStart`, `PreInvocation`, `PostInvocation`, `Stop`).
 `hooks_direct` uses the same event mapping but permits additional native matcher
-and handler fields. Both forms require `type: skill-command`; legacy packaged `type: command` declarations are
-rejected with a migration error rather than reinterpreted. Existing top-level
+and handler fields, including Claude fields that are not in the typed
+`ClaudeHook` schema. Codex, Gemini CLI, and Antigravity typed hooks require
+`type: skill-command`; legacy packaged `type: command` declarations are
+rejected with a migration error rather than reinterpreted. Claude preserves native `type: command` handlers and also
+accepts `type: skill-command` for skill-relative executable paths. Existing top-level
 settings, events, and matcher groups are preserved.
 Gemini's native line and block comments in `settings.json` are also preserved
 when ASI updates its owned hook groups.
@@ -411,16 +415,19 @@ owner is gone. An identical group that already existed before installation is
 treated as user-owned and is not removed later.
 
 Runtime hook installation requires explicit approval in the CLI, text UI, and
-Python API for Codex, Gemini CLI, and Antigravity; see
+Python API for Codex, Claude Code, Gemini CLI, and Antigravity; see
 [Installing Skills](installing-skills.md#ownership-and-safety).
 Codex also requires the user to review and trust new or changed hooks with
 `/hooks`; installation never grants trust automatically. Gemini CLI hooks can
-also be reviewed with `/hooks`. Claude hook declarations are parsed against the
-Claude-specific schema, but runtime installation is not yet supported and fails
-without changing the target.
+also be reviewed with `/hooks`. Claude hook declarations use the Claude-specific
+schema and are written to `.claude/settings.json` for project installs or
+`~/.claude/settings.json` for global installs. Use `--enable-claude-hooks` or
+`enable_claude_hooks=True` to approve new Claude hooks. `type: command` handlers
+remain native command handlers. `type: skill-command` handlers resolve a
+skill-relative executable to the installed skill path before writing the command.
 
-This support manages standalone native `hooks.json` (Codex and Antigravity) and
-`settings.json` `hooks` (Gemini CLI) entries only. Packaging and installing
+This support manages standalone native `hooks.json` (Codex and Antigravity),
+Claude Code `settings.json` hooks, and Gemini CLI `settings.json` `hooks` entries. Packaging and installing
 Codex plugin-provided hooks or MCP servers is tracked separately in
 [issue #14](https://github.com/omry/asi/issues/14).
 
