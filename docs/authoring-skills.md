@@ -317,12 +317,13 @@ CodexHooks = dict[str, list[CodexHookMatcher]]
 @dataclass
 class ClaudeHook:
     type: str = "command"
+    executable: str | None = None
     command: str | None = None
     timeout: int | None = None
     url: str | None = None
     prompt: str | None = None
     tool: str | None = None
-    args: dict[str, Any] | None = None
+    args: list[str] | None = None
 
 @dataclass
 class ClaudeHookMatcher:
@@ -379,7 +380,8 @@ installed skill in `.agents/hooks.json` (directory target) or
 entries for tool events (`PreToolUse`, `PostToolUse`) and flat handler lists for
 lifecycle events (`SessionStart`, `PreInvocation`, `PostInvocation`, `Stop`).
 `hooks_direct` uses the same event mapping but permits additional native matcher
-and handler fields. Codex, Gemini CLI, and Antigravity typed hooks require
+and handler fields, including Claude fields that are not in the typed
+`ClaudeHook` schema. Codex, Gemini CLI, and Antigravity typed hooks require
 `type: skill-command`; legacy packaged `type: command` declarations are
 rejected with a migration error rather than reinterpreted. Claude preserves native `type: command` handlers and also
 accepts `type: skill-command` for skill-relative executable paths. Existing top-level
