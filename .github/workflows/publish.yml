@@ -164,8 +164,19 @@ jobs:
                   or f'"asi-tool=={expected}"' not in legacy):
               raise SystemExit("legacy version or dependency pin does not match")
 
-          init = Path("src/asi_tool/__init__.py").read_text()
-          match = re.search(r'(?m)^__version__ = "([^"]+)"$', init)
+          version_files = (
+              Path("src/asi_tool/_version.py"),
+              Path("src/asi_tool/__init__.py"),
+          )
+          match = None
+          for version_file in version_files:
+              if version_file.is_file():
+                  match = re.search(
+                      r'(?m)^__version__ = "([^"]+)"$',
+                      version_file.read_text(),
+                  )
+                  if match is not None:
+                      break
           if match is None or match.group(1) != expected:
               raise SystemExit(f"__version__ does not match {expected!r}")
 
