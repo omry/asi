@@ -2,6 +2,16 @@
 
 <!-- TOWNCRIER -->
 
+## Agent Stuff Installer 0.8.1 (2026-12-28)
+
+
+### Features
+
+- Install Claude Code runtime hooks declared by a skill into the target's native settings file with explicit consent and manifest-owned upgrade and uninstall handling. ([#76](https://github.com/omry/asi/issues/76))
+
+### Improved Documentation
+
+- The README explains why Agent Skill Installer became Agent Stuff Installer and how to switch to `asi-tool` without reinstalling skills. ([#70](https://github.com/omry/asi/issues/70))
 ## Agent Stuff Installer 0.8.0 (2026-12-15)
 
 
