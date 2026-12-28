@@ -60,6 +60,13 @@ def test_conflicting_canonical_and_legacy_metadata_is_rejected(tmp_path: Path) -
         load_installer_config_from_directory(tmp_path)
 
 
+def test_unreadable_metadata_has_a_config_error(tmp_path: Path) -> None:
+    path = tmp_path / CONFIG_FILE_NAME
+    path.write_bytes(b"installer: \xff\n")
+    with pytest.raises(InstallerConfigError, match="failed to read"):
+        load_installer_config_from_directory(tmp_path)
+
+
 def test_loads_per_agent_versions_and_interpolated_shared_data(tmp_path: Path) -> None:
     config_path = write_config(
         tmp_path / "agent-skill-installer.yaml",
