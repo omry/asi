@@ -323,7 +323,7 @@ class ClaudeHook:
     url: str | None = None
     prompt: str | None = None
     tool: str | None = None
-    args: list[str] | None = None
+    args: Any = None
 
 @dataclass
 class ClaudeHookMatcher:
