@@ -10,7 +10,7 @@ publish it as a Python package.
 ## Agent compatibility
 
 The same skill payload can target all four runtimes. Keep the shared
-instructions in `SKILL.md`; use `agent-skill-installer.yaml` only when a target
+instructions in `SKILL.md`; use `asi.yaml` only when a target
 needs an instructions block or native hook fields.
 
 Gemini CLI and Antigravity integrations are **experimental**. See
@@ -45,7 +45,7 @@ A minimal standalone skill:
 ```text
 my-skill/
   SKILL.md
-  agent-skill-installer.yaml  # Optional install-time metadata, see below
+  asi.yaml  # Optional install-time metadata, see below
   scripts/
     helper.py
 ```
@@ -56,7 +56,7 @@ A repository can also keep the skill under `skill/`:
 my-skill-repo/
   skill/
     SKILL.md
-    agent-skill-installer.yaml  # Optional install-time metadata, see below
+    asi.yaml  # Optional install-time metadata, see below
     scripts/
       helper.py
 ```
@@ -102,12 +102,15 @@ installation before ASI replaces an existing skill.
 
 ## Optional Installer Config
 
-`agent-skill-installer.yaml` is optional. Put it next to `SKILL.md` when you
+`asi.yaml` is optional. Put it next to `SKILL.md` when you
 want to provide an instructions block for `AGENTS.md`,
 `CLAUDE.md`, `GEMINI.md`, or Antigravity rule files, or install supported agent
 runtime hooks.
 
 ```yaml
+asi:
+  # Supported by ASI 0.8.1 and newer.
+  requires: ">=0.8.1,<0.9"
 installer:
   version: 1
   agents:
@@ -162,6 +165,14 @@ installer:
                 timeout: 30
 ```
 
+`asi.requires` is a PEP 440 version-specifier set evaluated against the
+running ASI version. ASI checks it before changing the target and reports both
+the installed version and the required range when the check fails. The same
+check applies to local, editable, GitHub, wheel, copied, and API installs,
+including dry-run validation. The old `agent-skill-installer.yaml` filename
+remains supported for existing skills during migration. If both filenames are
+present, they must describe equivalent metadata.
+
 The installer writes an instructions block only when `installer.agents.<agent>.instructions`
 is configured for that target. Without it, the installer creates no instructions
 file or block, even when the config provides runtime hooks. On install or update,
@@ -183,7 +194,8 @@ Copied installs include every file under the directory containing `SKILL.md` by
 default. The installer always skips its own metadata, install manifests, Python
 cache directories, and `.pyc` files:
 
-- `agent-skill-installer.yaml`
+- `asi.yaml`
+- `agent-skill-installer.yaml` (legacy compatibility name)
 - `.<skill_name>-install.json`
 - `__pycache__/`
 - `*.pyc`
@@ -241,7 +253,12 @@ installed skill directory. The schema shape is:
 ```python
 @dataclass
 class InstallerConfig:
+    asi: AsiContext = field(default_factory=AsiContext)
     installer: InstallerRoot = field(default_factory=InstallerRoot)
+
+@dataclass
+class AsiContext:
+    requires: str | None = None
 
 @dataclass
 class PayloadFiles:
@@ -434,7 +451,7 @@ Codex plugin-provided hooks or MCP servers is tracked separately in
 You can check a config file directly from Python:
 
 ```bash
-python -c 'from asi_tool import load_installer_config; load_installer_config("agent-skill-installer.yaml")'
+python -c 'from asi_tool import load_installer_config; load_installer_config("asi.yaml")'
 ```
 
 ## Local Testing

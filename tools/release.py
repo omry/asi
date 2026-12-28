@@ -43,6 +43,14 @@ RELEASE_PATHS = (
 )
 
 
+def release_paths(root: Path) -> tuple[Path, ...]:
+    paths = list(RELEASE_PATHS)
+    version_module = Path("src/asi_tool/_version.py")
+    if (root / version_module).is_file():
+        paths.append(version_module)
+    return tuple(paths)
+
+
 class ReleaseError(RuntimeError):
     """Raised when a release cannot be prepared safely."""
 
@@ -189,8 +197,11 @@ def set_versions(root: Path, version: str) -> None:
         r'asi-tool==[^"]+',
         f"asi-tool=={version}",
     )
+    version_file = root / "src/asi_tool/_version.py"
+    if not version_file.is_file():
+        version_file = root / "src/asi_tool/__init__.py"
     replace_one(
-        root / "src/asi_tool/__init__.py",
+        version_file,
         r'^__version__ = "[^"]+"$',
         f'__version__ = "{version}"',
     )
@@ -437,7 +448,7 @@ class Vcs:
                 (
                     "sl",
                     "addremove",
-                    *map(str, RELEASE_PATHS),
+                    *map(str, release_paths(self.root)),
                     "news",
                 ),
                 self.root,
@@ -449,7 +460,7 @@ class Vcs:
                 (
                     "git",
                     "add",
-                    *map(str, RELEASE_PATHS),
+                    *map(str, release_paths(self.root)),
                     "news",
                 ),
                 self.root,
@@ -486,7 +497,7 @@ class Vcs:
 
 
 def apply_prepared_tree(root: Path, workspace: Path, fragments: Sequence[Path]) -> None:
-    for relative_path in RELEASE_PATHS:
+    for relative_path in release_paths(workspace):
         source = workspace / relative_path
         destination = root / relative_path
         destination.write_bytes(source.read_bytes())

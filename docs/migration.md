@@ -1,7 +1,9 @@
 # Migrating to Agent Stuff Installer
 
 Starting with 0.8.0, install `asi-tool` and run `asi`. You can keep existing skills
-in place. ASI still reads their manifests, `agent-skill-installer.yaml` and
+in place. ASI now prefers `asi.yaml` and still reads the legacy
+`agent-skill-installer.yaml` filename for existing skills. When both files are
+present, their parsed contents must be equivalent. ASI also reads
 `~/.agent-skill-installer/recent-installations.json`.
 
 ## pip

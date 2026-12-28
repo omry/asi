@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ._version import __version__
+
 from .config import (
     InstallerConfig,
     InstallerConfigError,
@@ -9,8 +11,6 @@ from .config import (
     load_installer_config_text,
 )
 from .installer import GithubSource, Installer, InstallerError, SkillProject
-
-__version__ = "0.8.1"
 
 __all__ = [
     "Installer",

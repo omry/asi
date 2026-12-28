@@ -48,11 +48,14 @@ from yaml import YAMLError
 
 from .config import (
     CONFIG_FILE_NAME,
+    CONFIG_FILE_NAMES,
     AgentInstructions,
     ExternalWheelCopy,
     InstallerConfig,
     PayloadFiles,
     load_installer_config_text,
+    load_installer_config_candidates,
+    load_installer_config_from_directory,
 )
 
 
@@ -64,7 +67,7 @@ GITHUB_DOWNLOAD_TIMEOUT_SECONDS = 10.0
 DEFAULT_GITHUB_REF = "main"
 AGENTS = ("codex", "claude", "gemini", "antigravity")
 SCOPES = ("dir", "global")
-INSTALLER_METADATA_FILE_NAMES = frozenset({CONFIG_FILE_NAME})
+INSTALLER_METADATA_FILE_NAMES = frozenset(CONFIG_FILE_NAMES)
 
 
 class InstallerError(Exception):
@@ -178,25 +181,27 @@ class SkillProject:
 
 def load_packaged_installer_config(project: SkillProject) -> InstallerConfig | None:
     if project.bundled_skill_source is not None:
-        source = project.bundled_skill_source / CONFIG_FILE_NAME
-        if source.is_file():
-            return load_installer_config_text(
-                source.read_text(),
-                source=source,
-                package_version=project.version,
-            )
-        return None
+        return load_installer_config_from_directory(
+            project.bundled_skill_source,
+            package_version=project.version,
+        )
 
     bundled_skill_path = project.required_bundled_skill_path()
-    config = resources.files(project.import_name).joinpath(
-        bundled_skill_path,
-        CONFIG_FILE_NAME,
-    )
-    if not config.is_file():
+    root = resources.files(project.import_name).joinpath(bundled_skill_path)
+    candidates = []
+    for name in CONFIG_FILE_NAMES:
+        config = root.joinpath(name)
+        if config.is_file():
+            candidates.append(
+                (
+                    f"{project.import_name}/{bundled_skill_path}/{name}",
+                    config.read_text(),
+                )
+            )
+    if not candidates:
         return None
-    return load_installer_config_text(
-        config.read_text(),
-        source=f"{project.import_name}/{bundled_skill_path}/{CONFIG_FILE_NAME}",
+    return load_installer_config_candidates(
+        candidates,
         package_version=project.version,
     )
 

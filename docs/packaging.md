@@ -13,17 +13,18 @@ ASI detects skills by finding `SKILL.md` files. The directory containing each
 ```text
 skill/
   SKILL.md
-  agent-skill-installer.yaml  # Optional install-time metadata, not deployed
+  asi.yaml  # Optional install-time metadata, not deployed
 ```
 
 Files and directories under that payload directory, such as `bin/`, `scripts/`,
 agent configs, or references, are installed with the skill. ASI does not copy
-`agent-skill-installer.yaml` or Python cache files (`__pycache__/`, `*.pyc`)
+`asi.yaml`, the legacy `agent-skill-installer.yaml`, or Python cache files
+(`__pycache__/`, `*.pyc`)
 from the payload into the installed skill.
 
 If the payload directory also contains package-maintenance files, use
 `installer.payload.include` and `installer.payload.exclude` in
-`agent-skill-installer.yaml` to select the installed payload files explicitly:
+`asi.yaml` to select the installed payload files explicitly:
 
 ```yaml
 installer:
@@ -83,7 +84,7 @@ your-skill-package/
     __init__.py
     skill/
       SKILL.md
-      agent-skill-installer.yaml
+      asi.yaml
 ```
 
 Minimal setuptools metadata:
@@ -110,7 +111,7 @@ recursive-include your_skill_package/skill *
 ```
 
 For other build backends, configure the equivalent package-data rule so the
-built wheel contains `SKILL.md`, optional `agent-skill-installer.yaml`, and the
+built wheel contains `SKILL.md`, optional `asi.yaml`, and the
 payload files.
 
 Before publishing, preview the files ASI would deploy from the built wheel.
@@ -122,7 +123,7 @@ asi --no-ui install dist/your_skill_package-1.2.3-py3-none-any.whl \
 ```
 
 Check that the file list includes `SKILL.md` and the expected scripts and
-assets. ASI lists `agent-skill-installer.yaml` separately when present.
+assets. ASI lists `asi.yaml` separately when present.
 The [preview](installing-skills.md#preview-an-install) leaves the target
 unchanged. Companion file mappings come from the configuration. You still
 need a real install to verify the companion wheels.
@@ -158,7 +159,7 @@ about where the native or platform-specific files live:
   platform-tagged wheels under one package name, and ASI lets pip select the
   right wheel.
 
-Declare companion package copies in `agent-skill-installer.yaml`:
+Declare companion package copies in `asi.yaml`:
 
 ```yaml
 installer:
