@@ -111,7 +111,7 @@ def _format_config_error(path: Path | str, error: Exception) -> str:
 def read_installer_config_text(source) -> str:
     """Read metadata text and normalize filesystem and decoding failures."""
     try:
-        return source.read_text()
+        return source.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as error:
         raise InstallerConfigError(
             f"failed to read {_display_path(source)}: {error}"
