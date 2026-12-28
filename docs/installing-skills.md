@@ -14,7 +14,7 @@ Choose targets by runtime behavior:
 | Target | Best fit | Discoverability | Runtime hooks |
 | --- | --- | --- | --- |
 | Codex | OpenAI coding-agent workflows | `AGENTS.md` | Native `hooks.json` |
-| Claude Code | Claude Code workflows | `CLAUDE.md` | Parsed for compatibility; not installed |
+| Claude Code | Claude Code workflows | `CLAUDE.md` | `settings.json` `hooks` |
 | Gemini CLI (experimental) | Gemini terminal workflows | `GEMINI.md` | `settings.json` `hooks` |
 | Antigravity (experimental) | Antigravity CLI or IDE workflows | Per-skill `always_on` rules | Native `hooks.json` |
 
