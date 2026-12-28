@@ -108,6 +108,16 @@ def _format_config_error(path: Path | str, error: Exception) -> str:
     return f"syntax error in remote {_display_path(path)}: {error}"
 
 
+def read_installer_config_text(source) -> str:
+    """Read metadata text and normalize filesystem and decoding failures."""
+    try:
+        return source.read_text()
+    except (OSError, UnicodeError) as error:
+        raise InstallerConfigError(
+            f"failed to read {_display_path(source)}: {error}"
+        ) from error
+
+
 def _optional_inner(annotation: object) -> object:
     origin = get_origin(annotation)
     if origin not in (UnionType, Union):
@@ -352,7 +362,7 @@ def load_installer_config_from_directory(
 ) -> InstallerConfig | None:
     """Load ``asi.yaml`` or its legacy filename from a skill directory."""
     candidates = [
-        (directory / name, (directory / name).read_text())
+        (directory / name, read_installer_config_text(directory / name))
         for name in CONFIG_FILE_NAMES
         if (directory / name).is_file()
     ]

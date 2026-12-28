@@ -56,6 +56,7 @@ from .config import (
     load_installer_config_text,
     load_installer_config_candidates,
     load_installer_config_from_directory,
+    read_installer_config_text,
 )
 
 
@@ -195,7 +196,7 @@ def load_packaged_installer_config(project: SkillProject) -> InstallerConfig | N
             candidates.append(
                 (
                     f"{project.import_name}/{bundled_skill_path}/{name}",
-                    config.read_text(),
+                    read_installer_config_text(config),
                 )
             )
     if not candidates:
