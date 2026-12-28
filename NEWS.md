@@ -2,6 +2,12 @@
 
 <!-- TOWNCRIER -->
 
+## Agent Stuff Installer 0.8.2 (2026-12-28)
+
+
+### Features
+
+- Declare the minimum compatible ASI version in `asi.requires` and use `asi.yaml` as the canonical skill installer metadata filename while retaining the legacy filename during migration. ([#80](https://github.com/omry/asi/issues/80))
 ## Agent Stuff Installer 0.8.1 (2026-12-28)
 
 
