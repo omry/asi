@@ -13,7 +13,7 @@ companion-wheel-skill/
   skill-package/
     companion_wheel_skill/skill/
       SKILL.md
-      agent-skill-installer.yaml
+      asi.yaml
       bin/demo-tool              # portable development launcher
   native-client/
     example_native_client/
@@ -28,7 +28,7 @@ different package names per platform.
 
 Each platform wheel should contain the same internal path,
 `example_native_client/bin/demo-tool`. The skill declares that path once in
-`agent-skill-installer.yaml`; ASI asks pip for `example-native-client==0.1.0`,
+`asi.yaml`; ASI asks pip for `example-native-client==0.1.0`,
 pip selects the wheel matching the current platform, and ASI copies the declared
 file into `bin/demo-tool`.
 
@@ -45,4 +45,4 @@ asi --no-ui install ./examples/companion-wheel-skill/skill-package/companion_whe
 
 For a published install, publish the skill package and publish platform-tagged
 wheels for the companion package named by `package` in
-`agent-skill-installer.yaml`.
+`asi.yaml`.

@@ -5,8 +5,11 @@ from pathlib import Path
 import pytest
 
 from asi_tool.config import (
+    CONFIG_FILE_NAME,
+    LEGACY_CONFIG_FILE_NAME,
     InstallerConfigError,
     load_installer_config,
+    load_installer_config_from_directory,
     load_installer_config_text,
 )
 
@@ -14,6 +17,47 @@ from asi_tool.config import (
 def write_config(path: Path, text: str) -> Path:
     path.write_text(text)
     return path
+
+
+def test_asi_requirement_accepts_running_version() -> None:
+    config = load_installer_config_text(
+        'asi:\n  requires: ">=0.8.1,<0.9"\n'
+    )
+    assert config.asi.requires == ">=0.8.1,<0.9"
+
+
+def test_asi_requirement_rejects_incompatible_version() -> None:
+    with pytest.raises(InstallerConfigError, match=r"ASI 0\.8\.1 does not satisfy"):
+        load_installer_config_text(
+            'asi:\n  requires: ">=0.9"\n',
+            asi_version="0.8.1",
+        )
+
+
+def test_asi_requirement_rejects_invalid_specifier() -> None:
+    with pytest.raises(InstallerConfigError, match="invalid asi.requires"):
+        load_installer_config_text("asi:\n  requires: definitely-not-a-specifier\n")
+
+
+def test_canonical_metadata_name_is_preferred_and_legacy_name_is_supported(
+    tmp_path: Path,
+) -> None:
+    text = "installer:\n  version: 1\n"
+    (tmp_path / CONFIG_FILE_NAME).write_text(text)
+    config = load_installer_config_from_directory(tmp_path)
+    assert config is not None
+    (tmp_path / CONFIG_FILE_NAME).unlink()
+    (tmp_path / LEGACY_CONFIG_FILE_NAME).write_text(text)
+    assert load_installer_config_from_directory(tmp_path) is not None
+
+
+def test_conflicting_canonical_and_legacy_metadata_is_rejected(tmp_path: Path) -> None:
+    (tmp_path / CONFIG_FILE_NAME).write_text("installer:\n  version: 1\n")
+    (tmp_path / LEGACY_CONFIG_FILE_NAME).write_text(
+        "installer:\n  version: 1\n  shared:\n    source: old\n"
+    )
+    with pytest.raises(InstallerConfigError, match="conflicting installer metadata"):
+        load_installer_config_from_directory(tmp_path)
 
 
 def test_loads_per_agent_versions_and_interpolated_shared_data(tmp_path: Path) -> None:

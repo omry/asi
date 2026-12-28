@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath
 from packaging.requirements import InvalidRequirement, Requirement
 
 from .cli import has_runtime_hook_declarations
-from .config import CONFIG_FILE_NAME
+from .config import CONFIG_FILE_NAME, CONFIG_FILE_NAMES
 from .installer import (
     InstallerError,
     SkillProject,
@@ -45,8 +45,10 @@ def preview_payload(
                 for name in names
                 if (path := wheel_skill_relative_path(project, name)) is not None
             ]
-            config_path = project.wheel_skill_prefix / CONFIG_FILE_NAME
-            has_config = any(PurePosixPath(name) == config_path for name in names)
+            config_paths = {
+                project.wheel_skill_prefix / name for name in CONFIG_FILE_NAMES
+            }
+            has_config = any(PurePosixPath(name) in config_paths for name in names)
             entry = wheel_metadata_entry(archive)
             if entry and wheel_skill_relative_path(project, entry.filename) is None:
                 metadata.append(f"  Wheel metadata (not copied): {entry.filename}")
@@ -58,7 +60,7 @@ def preview_payload(
             if editable else iter_bundled_skill_files(project)
         )
         files = [path.as_posix() for path, _ in entries]
-        has_config = (root / CONFIG_FILE_NAME).is_file()
+        has_config = any((root / name).is_file() for name in CONFIG_FILE_NAMES)
     validate_selected_skill_payload(project, files)
     if has_config:
         note = "visible through symlink" if editable else "not copied"

@@ -93,7 +93,7 @@ Important `SkillProject` fields:
 | `marker_slug_override` | Optional discoverability marker slug for preserving hook markers during renames. |
 
 The former `hook_blocks` field is removed. Provide per-agent `instructions`
-in `agent-skill-installer.yaml` or `installer_config` instead.
+in `asi.yaml` or `installer_config` instead.
 
 ## Python API
 

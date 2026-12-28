@@ -18,6 +18,6 @@ asi --no-ui install /tmp/wheel-agent-skill-dist/wheel_agent_skill-0.1.0-py3-none
 
 The Python package files are only there to produce the wheel. The bundled skill
 files live in `wheel_agent_skill/skill/`. The
-`agent-skill-installer.yaml` file is install-time metadata for configured
+`asi.yaml` file is install-time metadata for configured
 discoverability text and schema-validated hook metadata; it is consumed from the
 wheel but not copied into the installed skill directory.

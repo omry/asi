@@ -59,7 +59,7 @@ The important files are:
 - `wheel-skill/MANIFEST.in`: includes the bundled skill files in the wheel.
 - `wheel-skill/wheel_agent_skill/skill/SKILL.md`: the bundled skill
   payload.
-- `wheel-skill/wheel_agent_skill/skill/agent-skill-installer.yaml`:
+- `wheel-skill/wheel_agent_skill/skill/asi.yaml`:
   install-time metadata for configured discoverability text and
   schema-validated hook metadata.
 
@@ -73,7 +73,7 @@ The important files are:
 
 - `companion-wheel-skill/skill-package/companion_wheel_skill/skill/bin/demo-tool`:
   the portable launcher used by editable installs.
-- `companion-wheel-skill/skill-package/companion_wheel_skill/skill/agent-skill-installer.yaml`:
+- `companion-wheel-skill/skill-package/companion_wheel_skill/skill/asi.yaml`:
   declares the companion package, local development path, and replacement copy.
 - `companion-wheel-skill/native-client/`: example companion package that provides
   the file copied into real installs.

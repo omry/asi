@@ -38,9 +38,12 @@ from .cli import (
 )
 from .config import (
     CONFIG_FILE_NAME,
+    CONFIG_FILE_NAMES,
     InstallerConfig,
     InstallerConfigError,
     load_installer_config,
+    load_installer_config_candidates,
+    load_installer_config_from_directory,
     load_installer_config_text,
 )
 from .installer import (
@@ -2684,11 +2687,7 @@ def read_skill_project_from_dir(
     source_skill_path: str | None = None,
 ) -> SkillProject:
     skill_file = source / "SKILL.md"
-    config = (
-        load_installer_config(source / CONFIG_FILE_NAME, package_version=version)
-        if (source / CONFIG_FILE_NAME).is_file()
-        else None
-    )
+    config = load_installer_config_from_directory(source, package_version=version)
     return project_from_skill_text(
         skill_text=skill_file.read_text(),
         fallback_name=fallback_name,
@@ -2794,6 +2793,27 @@ def read_prefixed_text(
                     f"archive entry could not be read: {info.filename}"
                 ) from error
     return None
+
+
+def read_prefixed_config(
+    archive: zipfile.ZipFile,
+    prefix: PurePosixPath,
+    relative_path_for: Callable[[str], PurePosixPath | None],
+    *,
+    source_prefix: str,
+    package_version: str | None = None,
+) -> InstallerConfig | None:
+    candidates = []
+    for name in CONFIG_FILE_NAMES:
+        text = read_prefixed_text(archive, prefix, name, relative_path_for)
+        if text is not None:
+            candidates.append((f"{source_prefix}/{name}", text))
+    if not candidates:
+        return None
+    return load_installer_config_candidates(
+        candidates,
+        package_version=package_version,
+    )
 
 
 def github_fallback_name(source: GithubSource) -> str:
@@ -2903,20 +2923,12 @@ def read_github_projects(
             )
             if skill_text is None:
                 raise InstallerError("GitHub archive did not contain SKILL.md")
-            config_text = read_prefixed_text(
+            config = read_prefixed_config(
                 archive,
                 skill_prefix,
-                CONFIG_FILE_NAME,
                 github_archive_relative_path,
-            )
-            config = (
-                load_installer_config_text(
-                    config_text,
-                    source=f"{source.url}/{skill_prefix.as_posix()}/{CONFIG_FILE_NAME}",
-                    package_version=source.version_label,
-                )
-                if config_text is not None
-                else None
+                source_prefix=f"{source.url}/{skill_prefix.as_posix()}",
+                package_version=source.version_label,
             )
             fallback_name = (
                 github_fallback_name(source)
@@ -3011,13 +3023,14 @@ def read_pypi_projects(
                 skill_text = read_prefixed_text(archive, prefix, "SKILL.md", PurePosixPath)
                 if skill_text is None:
                     raise InstallerError("wheel did not contain SKILL.md")
-                config_text = read_prefixed_text(
+                config = read_prefixed_config(
                     archive,
                     prefix,
-                    CONFIG_FILE_NAME,
                     PurePosixPath,
+                    source_prefix=f"{pypi_project_name or fallback_package} wheel/{prefix.as_posix()}",
+                    package_version=version or archive_metadata.get("version") or fallback_version,
                 )
-                project_inputs.append((prefix, skill_text, config_text))
+                project_inputs.append((prefix, skill_text, config))
     except (zipfile.BadZipFile, zlib.error, EOFError) as error:
         raise InstallerError(f"wheel file is not a valid zip file: {wheel_path}") from error
 
@@ -3034,16 +3047,7 @@ def read_pypi_projects(
     wheel_version = version or archive_metadata.get("version") or fallback_version
 
     projects: list[SkillProject] = []
-    for prefix, skill_text, config_text in project_inputs:
-        config = (
-            load_installer_config_text(
-                config_text,
-                source=f"{package_name} wheel/{prefix.as_posix()}/{CONFIG_FILE_NAME}",
-                package_version=wheel_version,
-            )
-            if config_text is not None
-            else None
-        )
+    for prefix, skill_text, config in project_inputs:
         import_name = prefix.parts[0] if prefix.parts else ""
         bundled_skill_path = (
             PurePosixPath(*prefix.parts[1:]).as_posix()
