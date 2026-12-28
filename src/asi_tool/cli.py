@@ -3669,6 +3669,11 @@ def print_results(results: Sequence[InstallResult], *, verbose: bool = False) ->
         if result.action == "install" and result.runtime_hook_path is not None:
             if result.agent == "codex":
                 print("  Review and trust the installed Codex hooks with /hooks.")
+            elif result.agent == "claude":
+                print(
+                    "  Claude Code hooks were written to the native settings file. "
+                    "Review that file before use."
+                )
             elif result.agent == "gemini":
                 print("  Review the installed Gemini CLI hooks with /hooks.")
             elif result.agent == "antigravity":

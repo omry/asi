@@ -427,7 +427,7 @@ asi --no-ui uninstall \
 
 Uninstall uses the install manifest written by the installer. It removes the
 installed skill directory or symlink, the matching discoverability block,
-owned Codex, Gemini CLI, and Antigravity runtime hook entries after their last
+owned Codex, Claude Code, Gemini CLI, and Antigravity runtime hook entries after their last
 ASI owner is gone, and directories the installer created when they become empty.
 
 ## Ownership And Safety
@@ -459,9 +459,10 @@ the matching flag is set. Python API callers must pass
 On upgrades without approval, unchanged previously approved hook entries stay
 installed. Added or changed entries require approval when the install already
 owns hooks. Removed declarations remove the corresponding owned entries.
-Installer approval does not grant native agent trust: review and trust Codex
+Installer approval does not grant native agent trust. To review and trust Codex
 hooks with `/hooks`, review enabled Gemini CLI hooks with `/hooks`, and review
-Antigravity hooks in `hooks.json`. Packaged hooks name a skill-relative
+Antigravity hooks in `hooks.json`. Claude Code hooks are written to its native
+`settings.json` and do not have a separate ASI trust command. Packaged hooks name a skill-relative
 executable; ASI validates it against the staged skill, ensures copied and
 packaged payloads are executable on POSIX, and writes the installation's
 absolute executable path into a host-quoted native hook command. Editable source
